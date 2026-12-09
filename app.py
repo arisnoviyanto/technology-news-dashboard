@@ -6,18 +6,18 @@ import urllib.parse
 from datetime import datetime
 import pytz
 
-# ==========================================
+
 # PAGE CONFIG
-# ==========================================
+
 st.set_page_config(
     page_title="Technology News Scraper",
     page_icon="📰",
     layout="wide",
 )
 
-# ==========================================
+
 # FUNCTIONS
-# ==========================================
+
 
 def get_google_news(keyword, language="en", country="US", max_results=50):
     """
@@ -100,16 +100,16 @@ def filter_by_period(df, period):
     return df[df["Age_Hours"] <= hours]
 
 
-# ==========================================
+
 # HEADER
-# ==========================================
+
 
 st.title("📰 Technology News Scraper")
 st.caption("Google News RSS | Streamlit | Python")
 
-# ==========================================
+
 # SIDEBAR
-# ==========================================
+
 
 st.sidebar.header("Search Filter")
 
@@ -152,9 +152,9 @@ search_button = st.sidebar.button(
     use_container_width=True,
 )
 
-# ==========================================
+
 # LANGUAGE MAPPING
-# ==========================================
+
 
 language_map = {
     "English": ("en", "US"),
@@ -164,9 +164,9 @@ language_map = {
     "German": ("de", "DE"),
 }
 
-# ==========================================
+
 # SEARCH
-# ==========================================
+
 
 if search_button:
 
@@ -194,9 +194,9 @@ if search_button:
             ascending=False
         )
 
-        # ==========================
+       
         # METRICS
-        # ==========================
+        
 
         col1, col2, col3 = st.columns(3)
 
@@ -220,9 +220,9 @@ if search_button:
 
         st.divider()
 
-        # ==========================
+        
         # DOWNLOAD CSV
-        # ==========================
+        
 
         csv = df[
             [
@@ -242,9 +242,9 @@ if search_button:
 
         st.divider()
 
-        # ==========================
+       
         # TABLE
-        # ==========================
+      
 
         show_df = df[
             [
@@ -263,9 +263,9 @@ if search_button:
 
         st.divider()
 
-        # ==========================
+      
         # NEWS CARDS
-        # ==========================
+        
 
         st.subheader("Latest Articles")
 
@@ -305,7 +305,7 @@ else:
         - Data Center
         - Cloud Computing
         """
-=======
+
 import streamlit as st
 import pandas as pd
 import feedparser
@@ -313,18 +313,17 @@ import urllib.parse
 from datetime import datetime
 import pytz
 
-# ==========================================
+
 # PAGE CONFIG
-# ==========================================
+
 st.set_page_config(
     page_title="Technology News Scraper",
     page_icon="📰",
     layout="wide",
 )
 
-# ==========================================
+
 # FUNCTIONS
-# ==========================================
 
 def get_google_news(keyword, language="en", country="US", max_results=50):
     """
@@ -407,16 +406,15 @@ def filter_by_period(df, period):
     return df[df["Age_Hours"] <= hours]
 
 
-# ==========================================
-# HEADER
-# ==========================================
+## HEADER
+
 
 st.title("📰 Technology News Scraper")
 st.caption("Google News RSS | Streamlit | Python")
 
-# ==========================================
+
 # SIDEBAR
-# ==========================================
+
 
 st.sidebar.header("Search Filter")
 
@@ -459,9 +457,9 @@ search_button = st.sidebar.button(
     use_container_width=True,
 )
 
-# ==========================================
+
 # LANGUAGE MAPPING
-# ==========================================
+
 
 language_map = {
     "English": ("en", "US"),
@@ -471,9 +469,9 @@ language_map = {
     "German": ("de", "DE"),
 }
 
-# ==========================================
+
 # SEARCH
-# ==========================================
+
 
 if search_button:
 
@@ -501,9 +499,9 @@ if search_button:
             ascending=False
         )
 
-        # ==========================
+       
         # METRICS
-        # ==========================
+        
 
         col1, col2, col3 = st.columns(3)
 
@@ -527,9 +525,9 @@ if search_button:
 
         st.divider()
 
-        # ==========================
+       
         # DOWNLOAD CSV
-        # ==========================
+     
 
         csv = df[
             [
@@ -549,9 +547,9 @@ if search_button:
 
         st.divider()
 
-        # ==========================
+     
         # TABLE
-        # ==========================
+     
 
         show_df = df[
             [
@@ -570,9 +568,9 @@ if search_button:
 
         st.divider()
 
-        # ==========================
+   
         # NEWS CARDS
-        # ==========================
+     
 
         st.subheader("Latest Articles")
 
@@ -612,5 +610,4 @@ else:
         - Data Center
         - Cloud Computing
         """
->>>>>>> f669148139eb3c8463e1a7293e37d853909be370
     )
