@@ -1,131 +1,188 @@
-
 import streamlit as st
 import pandas as pd
 import feedparser
 import urllib.parse
 from datetime import datetime
-import pytz
 
-
+# =====================================================
 # PAGE CONFIG
+# =====================================================
 
 st.set_page_config(
-    page_title="Technology News Scraper",
+    page_title="Technology News Dashboard",
     page_icon="📰",
     layout="wide",
 )
 
+# =====================================================
+# CUSTOM CSS
+# =====================================================
 
+st.markdown(
+    """
+    <style>
+
+    .main {
+        padding-top: 1rem;
+    }
+
+    .title {
+        font-size: 36px;
+        font-weight: 700;
+        color: #1E88E5;
+    }
+
+    .subtitle {
+        color: gray;
+        margin-bottom: 20px;
+    }
+
+    div[data-testid="metric-container"] {
+        background-color: #f8f9fa;
+        border: 1px solid #e5e7eb;
+        padding: 15px;
+        border-radius: 10px;
+        box-shadow: 0px 1px 5px rgba(0,0,0,0.05);
+    }
+
+    .news-card {
+        border: 1px solid #e5e7eb;
+        border-radius: 12px;
+        padding: 18px;
+        margin-bottom: 12px;
+        background-color: white;
+    }
+
+    .source {
+        color: #666;
+        font-size: 0.9rem;
+    }
+
+    .published {
+        color: #999;
+        font-size: 0.85rem;
+    }
+
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+# =====================================================
 # FUNCTIONS
+# =====================================================
 
-
-def get_google_news(keyword, language="en", country="US", max_results=50):
-    """
-    Get news from Google News RSS
-    """
+@st.cache_data(ttl=600)
+def get_google_news(keyword, language="en", country="US"):
 
     query = urllib.parse.quote(keyword)
 
-    rss_url = (
+    url = (
         f"https://news.google.com/rss/search?"
-        f"q={query}&hl={language}&gl={country}&ceid={country}:{language}"
+        f"q={query}&hl={language}"
+        f"&gl={country}"
+        f"&ceid={country}:{language}"
     )
 
-    feed = feedparser.parse(rss_url)
+    feed = feedparser.parse(url)
 
-    news_list = []
+    rows = []
 
-    for entry in feed.entries[:max_results]:
-
-        published = entry.get("published", "")
-
-        try:
-            published_dt = datetime(*entry.published_parsed[:6])
-        except:
-            published_dt = None
+    for item in feed.entries:
 
         source = ""
 
-        if "source" in entry:
-            try:
-                source = entry.source.title
-            except:
-                source = ""
+        try:
+            source = item.source.title
+        except:
+            pass
 
-        news_list.append(
+        try:
+            dt = datetime(*item.published_parsed[:6])
+        except:
+            dt = None
+
+        rows.append(
             {
-                "Title": entry.title,
+                "Title": item.title,
                 "Source": source,
-                "Published": published,
-                "Published_DT": published_dt,
-                "Link": entry.link,
+                "Published": item.get("published", ""),
+                "Published_DT": dt,
+                "Link": item.link,
             }
         )
 
-    return pd.DataFrame(news_list)
+    return pd.DataFrame(rows)
 
 
-def filter_by_period(df, period):
-    """
-    Filter data by age
-    """
+def filter_period(df, period):
 
-    if df.empty:
+    if period == "All":
         return df
 
     now = datetime.utcnow()
 
-    if period == "24 Hours":
-        hours = 24
-    elif period == "7 Days":
-        hours = 24 * 7
-    elif period == "30 Days":
-        hours = 24 * 30
-    else:
+    mapping = {
+        "24 Hours": 24,
+        "7 Days": 168,
+        "30 Days": 720,
+    }
+
+    limit = mapping.get(period)
+
+    if not limit:
         return df
 
     df = df.copy()
 
-    df["Age_Hours"] = (
-        pd.to_datetime(df["Published_DT"], errors="coerce")
+    df["Age"] = (
+        pd.to_datetime(df["Published_DT"])
         .apply(
-            lambda x: (
-                (now - x.replace(tzinfo=None)).total_seconds() / 3600
-                if pd.notnull(x)
-                else 999999
-            )
+            lambda x:
+            (now - x).total_seconds() / 3600
+            if pd.notnull(x)
+            else 999999
         )
     )
 
-    return df[df["Age_Hours"] <= hours]
+    return df[df["Age"] <= limit]
 
 
-
+# =====================================================
 # HEADER
+# =====================================================
 
+st.markdown(
+    """
+    <div class="title">
+        📰 Technology News Dashboard
+    </div>
+    <div class="subtitle">
+        Real-time Technology News Monitoring using Google News RSS
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
-st.title("📰 Technology News Scraper")
-st.caption("Google News RSS | Streamlit | Python")
-
-
+# =====================================================
 # SIDEBAR
+# =====================================================
 
-
-st.sidebar.header("Search Filter")
+st.sidebar.header("🔍 Search Filter")
 
 keyword = st.sidebar.text_input(
     "Keyword",
     value="Artificial Intelligence"
 )
 
-language_option = st.sidebar.selectbox(
+language = st.sidebar.selectbox(
     "Language",
     [
         "English",
         "Indonesian",
         "Japanese",
-        "French",
         "German",
+        "French",
     ]
 )
 
@@ -139,51 +196,42 @@ period = st.sidebar.selectbox(
     ]
 )
 
-max_results = st.sidebar.slider(
-    "Maximum Articles",
-    min_value=10,
-    max_value=100,
-    value=50,
-    step=10,
-)
-
-search_button = st.sidebar.button(
-    "🔍 Search News",
+search_btn = st.sidebar.button(
+    "🚀 Search News",
     use_container_width=True,
 )
 
-
-# LANGUAGE MAPPING
-
+# =====================================================
+# LANGUAGE MAP
+# =====================================================
 
 language_map = {
     "English": ("en", "US"),
     "Indonesian": ("id", "ID"),
     "Japanese": ("ja", "JP"),
-    "French": ("fr", "FR"),
     "German": ("de", "DE"),
+    "French": ("fr", "FR"),
 }
 
+# =====================================================
+# MAIN
+# =====================================================
 
-# SEARCH
+if search_btn:
 
+    lang_code, country_code = language_map[language]
 
-if search_button:
-
-    lang_code, country_code = language_map[language_option]
-
-    with st.spinner("Fetching latest news..."):
+    with st.spinner("Collecting latest news..."):
 
         df = get_google_news(
             keyword=keyword,
             language=lang_code,
             country=country_code,
-            max_results=max_results,
         )
 
-        df = filter_by_period(df, period)
+        df = filter_period(df, period)
 
-    if df.empty:
+    if len(df) == 0:
 
         st.warning("No news found.")
 
@@ -194,25 +242,36 @@ if search_button:
             ascending=False
         )
 
-       
-        # METRICS
-        
+        total_articles = len(df)
+        total_sources = df["Source"].nunique()
 
-        col1, col2, col3 = st.columns(3)
+        # =================================================
+        # KPI SUMMARY
+        # =================================================
 
-        with col1:
+        st.subheader("📊 Dashboard Summary")
+
+        m1, m2, m3, m4 = st.columns(4)
+
+        with m1:
             st.metric(
-                "Articles Found",
-                len(df)
+                "Articles",
+                f"{total_articles:,}"
             )
 
-        with col2:
+        with m2:
+            st.metric(
+                "Sources",
+                f"{total_sources:,}"
+            )
+
+        with m3:
             st.metric(
                 "Language",
-                language_option
+                language
             )
 
-        with col3:
+        with m4:
             st.metric(
                 "Period",
                 period
@@ -220,18 +279,11 @@ if search_button:
 
         st.divider()
 
-        
-        # DOWNLOAD CSV
-        
+        # =================================================
+        # DOWNLOAD
+        # =================================================
 
-        csv = df[
-            [
-                "Title",
-                "Source",
-                "Published",
-                "Link",
-            ]
-        ].to_csv(index=False)
+        csv = df.to_csv(index=False)
 
         st.download_button(
             label="⬇ Download CSV",
@@ -242,372 +294,77 @@ if search_button:
 
         st.divider()
 
-       
+        # =================================================
         # TABLE
-      
+        # =================================================
 
-        show_df = df[
-            [
-                "Title",
-                "Source",
-                "Published",
-                "Link",
-            ]
-        ]
+        st.subheader("🗂 News Table")
 
         st.dataframe(
-            show_df,
+            df[
+                [
+                    "Title",
+                    "Source",
+                    "Published",
+                    "Link",
+                ]
+            ],
             use_container_width=True,
-            height=500
+            height=450,
         )
 
         st.divider()
 
-      
-        # NEWS CARDS
-        
+        # =================================================
+        # ARTICLE CARDS
+        # =================================================
 
-        st.subheader("Latest Articles")
+        st.subheader("📰 Latest Articles")
 
-        for _, row in show_df.iterrows():
+        for _, row in df.head(20).iterrows():
 
-            with st.container():
+            st.markdown(
+                f"""
+                <div class="news-card">
 
-                st.markdown(
-                    f"### [{row['Title']}]({row['Link']})"
-                )
+                <h4>
+                    <a href="{row['Link']}" target="_blank">
+                    {row['Title']}
+                    </a>
+                </h4>
 
-                c1, c2 = st.columns(2)
+                <div class="source">
+                    🏢 {row['Source']}
+                </div>
 
-                with c1:
-                    st.write(
-                        f"**Source:** {row['Source']}"
-                    )
+                <div class="published">
+                    🕒 {row['Published']}
+                </div>
 
-                with c2:
-                    st.write(
-                        f"**Published:** {row['Published']}"
-                    )
-
-                st.markdown("---")
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
 else:
 
     st.info(
         """
-        Enter a keyword in the sidebar and click **Search News**.
-        
-        Example keywords:
+        ### Welcome
+
+        Enter a keyword from the left panel and click **Search News**.
+
+        Suggested Keywords:
+
         - Artificial Intelligence
-        - Microsoft Copilot
         - OpenAI
-        - Cyber Security
+        - Microsoft Copilot
+        - Nvidia
         - Data Center
         - Cloud Computing
-        """
-
-import streamlit as st
-import pandas as pd
-import feedparser
-import urllib.parse
-from datetime import datetime
-import pytz
-
-
-# PAGE CONFIG
-
-st.set_page_config(
-    page_title="Technology News Scraper",
-    page_icon="📰",
-    layout="wide",
-)
-
-
-# FUNCTIONS
-
-def get_google_news(keyword, language="en", country="US", max_results=50):
-    """
-    Get news from Google News RSS
-    """
-
-    query = urllib.parse.quote(keyword)
-
-    rss_url = (
-        f"https://news.google.com/rss/search?"
-        f"q={query}&hl={language}&gl={country}&ceid={country}:{language}"
-    )
-
-    feed = feedparser.parse(rss_url)
-
-    news_list = []
-
-    for entry in feed.entries[:max_results]:
-
-        published = entry.get("published", "")
-
-        try:
-            published_dt = datetime(*entry.published_parsed[:6])
-        except:
-            published_dt = None
-
-        source = ""
-
-        if "source" in entry:
-            try:
-                source = entry.source.title
-            except:
-                source = ""
-
-        news_list.append(
-            {
-                "Title": entry.title,
-                "Source": source,
-                "Published": published,
-                "Published_DT": published_dt,
-                "Link": entry.link,
-            }
-        )
-
-    return pd.DataFrame(news_list)
-
-
-def filter_by_period(df, period):
-    """
-    Filter data by age
-    """
-
-    if df.empty:
-        return df
-
-    now = datetime.utcnow()
-
-    if period == "24 Hours":
-        hours = 24
-    elif period == "7 Days":
-        hours = 24 * 7
-    elif period == "30 Days":
-        hours = 24 * 30
-    else:
-        return df
-
-    df = df.copy()
-
-    df["Age_Hours"] = (
-        pd.to_datetime(df["Published_DT"], errors="coerce")
-        .apply(
-            lambda x: (
-                (now - x.replace(tzinfo=None)).total_seconds() / 3600
-                if pd.notnull(x)
-                else 999999
-            )
-        )
-    )
-
-    return df[df["Age_Hours"] <= hours]
-
-
-## HEADER
-
-
-st.title("📰 Technology News Scraper")
-st.caption("Google News RSS | Streamlit | Python")
-
-
-# SIDEBAR
-
-
-st.sidebar.header("Search Filter")
-
-keyword = st.sidebar.text_input(
-    "Keyword",
-    value="Artificial Intelligence"
-)
-
-language_option = st.sidebar.selectbox(
-    "Language",
-    [
-        "English",
-        "Indonesian",
-        "Japanese",
-        "French",
-        "German",
-    ]
-)
-
-period = st.sidebar.selectbox(
-    "Time Range",
-    [
-        "All",
-        "24 Hours",
-        "7 Days",
-        "30 Days",
-    ]
-)
-
-max_results = st.sidebar.slider(
-    "Maximum Articles",
-    min_value=10,
-    max_value=100,
-    value=50,
-    step=10,
-)
-
-search_button = st.sidebar.button(
-    "🔍 Search News",
-    use_container_width=True,
-)
-
-
-# LANGUAGE MAPPING
-
-
-language_map = {
-    "English": ("en", "US"),
-    "Indonesian": ("id", "ID"),
-    "Japanese": ("ja", "JP"),
-    "French": ("fr", "FR"),
-    "German": ("de", "DE"),
-}
-
-
-# SEARCH
-
-
-if search_button:
-
-    lang_code, country_code = language_map[language_option]
-
-    with st.spinner("Fetching latest news..."):
-
-        df = get_google_news(
-            keyword=keyword,
-            language=lang_code,
-            country=country_code,
-            max_results=max_results,
-        )
-
-        df = filter_by_period(df, period)
-
-    if df.empty:
-
-        st.warning("No news found.")
-
-    else:
-
-        df = df.sort_values(
-            by="Published_DT",
-            ascending=False
-        )
-
-       
-        # METRICS
-        
-
-        col1, col2, col3 = st.columns(3)
-
-        with col1:
-            st.metric(
-                "Articles Found",
-                len(df)
-            )
-
-        with col2:
-            st.metric(
-                "Language",
-                language_option
-            )
-
-        with col3:
-            st.metric(
-                "Period",
-                period
-            )
-
-        st.divider()
-
-       
-        # DOWNLOAD CSV
-     
-
-        csv = df[
-            [
-                "Title",
-                "Source",
-                "Published",
-                "Link",
-            ]
-        ].to_csv(index=False)
-
-        st.download_button(
-            label="⬇ Download CSV",
-            data=csv,
-            file_name="technology_news.csv",
-            mime="text/csv",
-        )
-
-        st.divider()
-
-     
-        # TABLE
-     
-
-        show_df = df[
-            [
-                "Title",
-                "Source",
-                "Published",
-                "Link",
-            ]
-        ]
-
-        st.dataframe(
-            show_df,
-            use_container_width=True,
-            height=500
-        )
-
-        st.divider()
-
-   
-        # NEWS CARDS
-     
-
-        st.subheader("Latest Articles")
-
-        for _, row in show_df.iterrows():
-
-            with st.container():
-
-                st.markdown(
-                    f"### [{row['Title']}]({row['Link']})"
-                )
-
-                c1, c2 = st.columns(2)
-
-                with c1:
-                    st.write(
-                        f"**Source:** {row['Source']}"
-                    )
-
-                with c2:
-                    st.write(
-                        f"**Published:** {row['Published']}"
-                    )
-
-                st.markdown("---")
-
-else:
-
-    st.info(
-        """
-        Enter a keyword in the sidebar and click **Search News**.
-        
-        Example keywords:
-        - Artificial Intelligence
-        - Microsoft Copilot
-        - OpenAI
-        - Cyber Security
-        - Data Center
-        - Cloud Computing
+        - Cybersecurity
+        - Quantum Computing
+        - Google Gemini
+        - Autonomous Vehicle
         """
     )
